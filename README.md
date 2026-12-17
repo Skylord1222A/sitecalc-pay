@@ -29,7 +29,7 @@ Configuration is read from environment variables (no `.env` file is loaded by th
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port for the SiteCalc Pay server |
-| `HOST` | `127.0.0.1` | Bind address |
+| `HOST` | `127.0.0.1` locally; `0.0.0.0` when `PORT` is set | Bind address. An explicit `HOST` always wins; setting `PORT` without `HOST` (as Render does) binds all interfaces |
 | `MERCHANT_RPC_URL` | `http://127.0.0.1:8227` | Merchant Fiber node JSON-RPC endpoint |
 | `PAYER_RPC_URL` | `http://127.0.0.1:8237` | Payer Fiber node JSON-RPC endpoint |
 | `FIBER_CURRENCY` | `Fibt` | Invoice currency code: `Fibt`, `Fibb` or `Fibd` |

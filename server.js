@@ -84,9 +84,13 @@ export function loadConfig(env = process.env, overrides = {}) {
     throw new Error("FIBER_CURRENCY must be Fibt, Fibb or Fibd.");
   }
 
+  // Render (and similar hosts) inject PORT and expect the process to bind all interfaces.
+  const portEnvSet = env.PORT !== undefined && env.PORT !== null && String(env.PORT).trim() !== "";
+  const defaultHost = portEnvSet ? "0.0.0.0" : "127.0.0.1";
+
   const config = {
     port: overrides.port ?? parseInteger(env.PORT, 3000, { name: "PORT", min: 0, max: 65535 }),
-    host: overrides.host ?? (env.HOST && env.HOST.trim() ? env.HOST.trim() : "127.0.0.1"),
+    host: overrides.host ?? (env.HOST && env.HOST.trim() ? env.HOST.trim() : defaultHost),
     merchantRpcUrl: overrides.merchantRpcUrl ?? parseRpcUrl(env.MERCHANT_RPC_URL, "http://127.0.0.1:8227", "MERCHANT_RPC_URL"),
     payerRpcUrl: overrides.payerRpcUrl ?? parseRpcUrl(env.PAYER_RPC_URL, "http://127.0.0.1:8237", "PAYER_RPC_URL"),
     currency: currencyRaw,

@@ -4,10 +4,14 @@
 // test-support/fiber-mock.js. No real Fiber nodes are contacted and no real CKB moves.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "../server.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { loadConfig, createSiteCalcServer } from "../server.js";
 import {
   SLAB_RAW,
   BOQ_RAW,
+  closeServer,
   countCalls,
   createHarness,
   createReport,
@@ -43,6 +47,44 @@ test("config defaults target the local Fiber RPC ports and 1 CKB Fibt", () => {
 
   assert.throws(() => loadConfig({ FIBER_CURRENCY: "CKB" }), /FIBER_CURRENCY/);
   assert.throws(() => loadConfig({ MERCHANT_RPC_URL: "ws://127.0.0.1:8227" }), /MERCHANT_RPC_URL/);
+
+  // Render sets PORT without HOST and expects a 0.0.0.0 bind.
+  const render = loadConfig({ PORT: "10000" });
+  assert.equal(render.port, 10000);
+  assert.equal(render.host, "0.0.0.0");
+  assert.equal(loadConfig({ PORT: "10000", HOST: "127.0.0.1" }).host, "127.0.0.1");
+  assert.equal(loadConfig({ PORT: "10000", HOST: "::1" }).host, "::1");
+  assert.equal(loadConfig({ PORT: "" }).host, "127.0.0.1");
+  assert.equal(loadConfig({ HOST: "  " }).host, "127.0.0.1");
+  assert.equal(loadConfig({ PORT: "10000" }, { host: "127.0.0.1" }).host, "127.0.0.1");
+  assert.equal(loadConfig({}, { port: 0 }).host, "127.0.0.1");
+});
+
+test("server with PORT env binds 0.0.0.0 and still serves on loopback", async (t) => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "sitecalc-pay-bind-"));
+  const instance = createSiteCalcServer({
+    env: { PORT: "0" },
+    merchantRpcUrl: "http://127.0.0.1:1",
+    payerRpcUrl: "http://127.0.0.1:1",
+    dataDir,
+  });
+  t.after(async () => {
+    await closeServer(instance.server);
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  assert.equal(instance.config.host, "0.0.0.0");
+  await new Promise((resolve, reject) => {
+    instance.server.once("error", reject);
+    instance.server.listen(instance.config.port, instance.config.host, resolve);
+  });
+  assert.equal(instance.server.address().address, "0.0.0.0");
+  const port = instance.server.address().port;
+  assert.ok(port > 0);
+  const res = await request(`http://127.0.0.1:${port}`, "/api/config");
+  assert.equal(res.status, 200);
+  assert.equal(res.body.payment.amountCkb, 1);
+  assert.equal(res.body.invoiceExpirySeconds, 600);
 });
 
 test("health reports both mocked nodes or an honest offline status per node", async (t) => {
