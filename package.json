@@ -1,0 +1,14 @@
+{
+  "name": "sitecalc-pay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-dependency construction quantity estimator with Fiber-paid report unlocks.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

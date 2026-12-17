@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SiteCalc Pay — concrete and BOQ reports unlocked by Fiber</title>
+  <meta name="description" content="Mobile-first concrete slab estimator and quick BOQ sheet. Free wet-volume preview; pay 1 CKB over Fiber to unlock itemised quantities, costs, CSV and a printable report.">
+  <meta name="theme-color" content="#10212d">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="SiteCalc Pay home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M5 22.5 16 17l11 5.5L16 28 5 22.5Z" fill="currentColor"/>
+            <path d="M5 16.5 16 11l11 5.5L16 22 5 16.5Z" fill="currentColor" opacity=".72"/>
+            <path d="M5 10.5 16 5l11 5.5L16 16 5 10.5Z" fill="currentColor" opacity=".45"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">SiteCalc <em>Pay</em></span>
+          <span class="brand-tagline">Site quantities, unlocked by Fiber</span>
+        </span>
+      </a>
+      <button class="health-chip is-checking" id="health-chip" type="button" aria-live="polite" title="Check Fiber node health">
+        <span class="health-dot" aria-hidden="true"></span>
+        <span id="health-label">Checking Fiber nodes…</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Estimating desk for small builders</p>
+        <h1 id="hero-title">Quantities you can trust. <span>A report you can hand over.</span></h1>
+        <p class="hero-lede">Estimate a concrete slab or build a quick BOQ on your phone. Preview the headline free; pay <strong>1 CKB over Fiber</strong> only when you need the itemised schedule, order quantities, costs and printable report.</p>
+        <ul class="hero-points" aria-label="Highlights">
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Free wet-volume preview</li>
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Unlock only after both Fiber nodes confirm</li>
+          <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> PDF print, CSV and local receipt history</li>
+        </ul>
+      </div>
+      <div class="hero-card" aria-hidden="true">
+        <div class="hero-card-top">
+          <span class="mini-label">What a paid report gives you</span>
+          <span class="hero-price-tag">1 CKB</span>
+        </div>
+        <div class="hero-sheet">
+          <div class="hero-sheet-row"><span>Net vs gross quantities</span><strong>3.60 → 3.78 m³</strong></div>
+          <div class="hero-sheet-row"><span>Cement order</span><strong>24 bags</strong></div>
+          <div class="hero-sheet-row"><span>Sand / granite + truck trips</span><strong>1.66 / 3.33 m³</strong></div>
+          <div class="hero-sheet-row"><span>Receipt hash &amp; printable PDF</span><strong>SHA-256</strong></div>
+        </div>
+        <p class="hero-card-foot">Sample figures for a 6 × 4 × 0.15 m slab at 1:2:4.</p>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Calculators">
+      <button class="tab is-active" id="tab-slab" type="button" role="tab" aria-selected="true" aria-controls="panel-slab" tabindex="0">
+        <span class="tab-index">01</span>
+        <span class="tab-copy"><strong>Concrete slab</strong><small>Volume, materials, bags, trips &amp; cost</small></span>
+      </button>
+      <button class="tab" id="tab-boq" type="button" role="tab" aria-selected="false" aria-controls="panel-boq" tabindex="-1">
+        <span class="tab-index">02</span>
+        <span class="tab-copy"><strong>Quick BOQ</strong><small>Editable rows, templates &amp; contingency</small></span>
+      </button>
+    </nav>
+
+    <!-- ============================== CONCRETE SLAB ============================== -->
+    <section id="panel-slab" class="tool-panel" role="tabpanel" aria-labelledby="tab-slab">
+      <div class="workspace">
+        <form class="card form-card" id="slab-form" novalidate autocomplete="off">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">Tool 01</p>
+              <h2>Concrete slab estimator</h2>
+            </div>
+            <span class="formula-chip">dry = wet × (1 + waste) × 1.54</span>
+          </div>
+
+          <fieldset class="form-section">
+            <legend>Slab dimensions</legend>
+            <div class="field-grid three">
+              <label class="field">
+                <span>Length <small>m</small></span>
+                <input id="slab-length" name="lengthM" type="number" inputmode="decimal" min="0.01" max="1000" step="any" value="6" required>
+              </label>
+              <label class="field">
+                <span>Width <small>m</small></span>
+                <input id="slab-width" name="widthM" type="number" inputmode="decimal" min="0.01" max="1000" step="any" value="4" required>
+              </label>
+              <label class="field">
+                <span>Thickness <small>m</small></span>
+                <input id="slab-thickness" name="thicknessM" type="number" inputmode="decimal" min="0.01" max="10" step="any" value="0.15" required>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Mix &amp; concrete parameters</legend>
+            <div class="field-grid two">
+              <label class="field">
+                <span>Mix ratio <small>cement : sand : granite</small></span>
+                <select id="slab-mix" name="mixPreset">
+                  <option value="1:1.5:3">1 : 1.5 : 3 — rich mix</option>
+                  <option value="1:2:4" selected>1 : 2 : 4 — general slab mix</option>
+                  <option value="1:3:6">1 : 3 : 6 — leaner mix</option>
+                  <option value="custom">Custom ratio…</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Wastage <small>%</small></span>
+                <input id="slab-wastage" name="wastagePct" type="number" inputmode="decimal" min="0" max="100" step="any" value="5" required>
+              </label>
+            </div>
+            <div class="custom-ratio" id="slab-custom-ratio" hidden>
+              <p class="mini-label">Custom parts by dry volume</p>
+              <div class="ratio-grid">
+                <label class="field">
+                  <span>Cement</span>
+                  <input id="slab-ratio-cement" type="number" inputmode="decimal" min="0.1" max="100" step="any" value="1">
+                </label>
+                <span class="ratio-colon" aria-hidden="true">:</span>
+                <label class="field">
+                  <span>Sand</span>
+                  <input id="slab-ratio-sand" type="number" inputmode="decimal" min="0.1" max="100" step="any" value="2">
+                </label>
+                <span class="ratio-colon" aria-hidden="true">:</span>
+                <label class="field">
+                  <span>Granite</span>
+                  <input id="slab-ratio-aggregate" type="number" inputmode="decimal" min="0.1" max="100" step="any" value="4">
+                </label>
+              </div>
+            </div>
+            <div class="field-grid four">
+              <label class="field">
+                <span>Bag size <small>kg</small></span>
+                <input id="slab-bag-size" name="bagSizeKg" type="number" inputmode="decimal" min="1" max="100" step="any" value="50" required>
+              </label>
+              <label class="field">
+                <span>Water / cement <small>w/c</small></span>
+                <input id="slab-wc" name="waterCementRatio" type="number" inputmode="decimal" min="0.2" max="1.5" step="0.01" value="0.5" required>
+              </label>
+              <label class="field">
+                <span>Cement density <small>kg/m³</small></span>
+                <input id="slab-density" name="cementDensityKgM3" type="number" inputmode="decimal" min="500" max="3000" step="any" value="1440" required>
+              </label>
+              <label class="field">
+                <span>Truck capacity <small>tonnes</small></span>
+                <select id="slab-truck" name="truckSizeTonnes">
+                  <option value="10">10 t truck</option>
+                  <option value="20" selected>20 t truck</option>
+                  <option value="30">30 t truck</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Local unit rates <span class="legend-note">auto-saved on this device</span></legend>
+            <div class="field-grid rates">
+              <label class="field">
+                <span>Currency</span>
+                <select id="slab-currency" name="currency"></select>
+              </label>
+              <label class="field">
+                <span>Cement <small>per bag</small></span>
+                <input id="slab-rate-cement" name="cementPerBag" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" value="9500" required>
+              </label>
+              <label class="field">
+                <span>Sand <small>per m³</small></span>
+                <input id="slab-rate-sand" name="sandPerM3" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" value="25000" required>
+              </label>
+              <label class="field">
+                <span>Granite <small>per m³</small></span>
+                <input id="slab-rate-granite" name="granitePerM3" type="number" inputmode="decimal" min="0" max="1000000000" step="0.01" value="35000" required>
+              </label>
+            </div>
+            <div class="inline-note-row">
+              <p class="field-note">These are planning rates, not live quotes. Sample values load first; your edits become local defaults.</p>
+              <button class="text-btn" id="slab-reset-rates" type="button">Reset rates</button>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Accessories checklist <span class="legend-note">site check only · not costed</span></legend>
+            <div class="check-grid" id="slab-accessories-form">
+              <label class="check-item"><input type="checkbox" data-accessory="bindingWire"><span>Binding wire</span></label>
+              <label class="check-item"><input type="checkbox" data-accessory="brcMesh"><span>BRC mesh</span></label>
+              <label class="check-item"><input type="checkbox" data-accessory="dpm"><span>DPM / polythene</span></label>
+              <label class="check-item"><input type="checkbox" data-accessory="nails"><span>Nails</span></label>
+            </div>
+            <p class="field-note">No defensible quantity formula is applied to these items, so they are a reminder only and excluded from totals.</p>
+          </fieldset>
+
+          <p class="form-error" id="slab-form-error" role="alert" hidden></p>
+        </form>
+
+        <aside class="preview-card" aria-labelledby="slab-preview-title">
+          <div class="preview-top">
+            <p class="eyebrow light">Free preview</p>
+            <h2 id="slab-preview-title">Wet concrete volume</h2>
+            <p class="preview-value" id="slab-preview-value">3.60 m³</p>
+            <p class="preview-sub" id="slab-preview-sub">6 × 4 × 0.15 m · mix 1 : 2 : 4 · 5% wastage</p>
+          </div>
+
+          <ul class="locked-list" aria-label="Locked until payment is verified">
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Net vs gross dry volume &amp; material split</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Cement bags, sand &amp; granite order quantities</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Truck trips &amp; itemised cost estimate</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Printable report, CSV &amp; verified receipt</span></li>
+          </ul>
+
+          <div class="payment-panel" id="slab-payment-panel">
+            <div class="payment-panel-head">
+              <div>
+                <p class="mini-label">Unlock this report</p>
+                <p class="payment-amount" id="slab-pay-amount">1 CKB <span>· Fibt</span></p>
+              </div>
+              <span class="status-badge" id="slab-pay-badge" hidden>Locked</span>
+            </div>
+
+            <p class="node-health is-checking js-node-health" data-tool="slab">Checking Fiber nodes…</p>
+
+            <div class="pay-status" id="slab-pay-status" hidden>
+              <p class="pay-message" id="slab-pay-message"></p>
+              <dl class="pay-facts">
+                <div><dt>Payer payment</dt><dd id="slab-pay-payment-status">—</dd></div>
+                <div><dt>Merchant invoice</dt><dd id="slab-pay-invoice-status">—</dd></div>
+                <div class="pay-fact-wide"><dt>Payment hash</dt><dd class="mono" id="slab-pay-hash">—</dd></div>
+                <div class="pay-fact-wide"><dt>Invoice expiry</dt><dd id="slab-pay-expiry">—</dd></div>
+              </dl>
+              <p class="pay-warning" id="slab-pay-warning" hidden></p>
+              <p class="pay-health" id="slab-pay-health" hidden></p>
+            </div>
+
+            <p class="pay-error" id="slab-pay-error" role="alert" hidden></p>
+
+            <div class="pay-actions">
+              <button class="btn btn-accent btn-block" id="slab-primary-btn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                <span id="slab-primary-label">Unlock full report — 1 CKB</span>
+              </button>
+              <button class="btn btn-quiet btn-block" id="slab-secondary-btn" type="button" hidden>Check status now</button>
+            </div>
+
+            <p class="payment-fineprint">Unlocks only when the payer node reports <strong>Success</strong> and the merchant invoice reports <strong>Paid</strong>. A retry never pays a second invoice for an unlocked report.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="report-shell" id="slab-report-shell" hidden aria-label="Unlocked concrete slab report">
+        <p class="stale-banner no-print" id="slab-stale-banner" hidden></p>
+        <div class="report-actions no-print">
+          <button class="btn btn-primary" id="slab-print-btn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
+            Print / Save PDF
+          </button>
+          <button class="btn btn-secondary" id="slab-csv-btn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+            Export CSV
+          </button>
+          <span class="actions-note">Unlocked reports re-download free from local history.</span>
+        </div>
+        <div class="receipt-card no-print" id="slab-receipt"></div>
+        <article class="report-card" id="slab-report" aria-label="Concrete slab quantity report"></article>
+      </section>
+
+      <div class="sticky-bar" id="slab-sticky-bar">
+        <div class="sticky-copy">
+          <span class="sticky-label">Wet concrete</span>
+          <strong id="slab-sticky-value">3.60 m³</strong>
+        </div>
+        <button class="btn btn-accent" id="slab-sticky-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <span id="slab-sticky-label">Unlock — 1 CKB</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================== QUICK BOQ ============================== -->
+    <section id="panel-boq" class="tool-panel" role="tabpanel" aria-labelledby="tab-boq" hidden>
+      <div class="workspace">
+        <div class="card form-card" id="boq-form-card">
+          <div class="card-heading">
+            <div>
+              <p class="eyebrow">Tool 02</p>
+              <h2>Quick BOQ sheet</h2>
+            </div>
+            <span class="formula-chip">total = subtotal + contingency</span>
+          </div>
+
+          <section class="form-section" aria-labelledby="boq-template-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="boq-template-title">Start from a template</h3>
+                <p class="field-note">Samples include editable place-rate guides; replace them with local quotes.</p>
+              </div>
+            </div>
+            <div class="template-grid" id="boq-templates"></div>
+          </section>
+
+          <section class="form-section" aria-labelledby="boq-rows-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="boq-rows-title">Line items</h3>
+                <p class="field-note">Amounts stay locked in the editor; the paid report and CSV show every line calculation.</p>
+              </div>
+              <button class="btn btn-secondary btn-small" id="boq-add-row" type="button">+ Add row</button>
+            </div>
+            <div class="boq-rows" id="boq-rows"></div>
+          </section>
+
+          <section class="form-section" aria-labelledby="boq-settings-title">
+            <div class="section-heading compact">
+              <div>
+                <h3 id="boq-settings-title">Contingency &amp; currency</h3>
+                <p class="field-note">Contingency is applied to the subtotal after line amounts.</p>
+              </div>
+            </div>
+            <div class="field-grid two">
+              <label class="field">
+                <span>Contingency <small>%</small></span>
+                <input id="boq-contingency" type="number" inputmode="decimal" min="0" max="100" step="any" value="10" required>
+              </label>
+              <label class="field">
+                <span>Currency</span>
+                <select id="boq-currency"></select>
+              </label>
+            </div>
+          </section>
+
+          <p class="form-error" id="boq-form-error" role="alert" hidden></p>
+        </div>
+
+        <aside class="preview-card" aria-labelledby="boq-preview-title">
+          <div class="preview-top">
+            <p class="eyebrow light">Free preview</p>
+            <h2 id="boq-preview-title">Estimated BOQ total</h2>
+            <p class="preview-value preview-value-money" id="boq-preview-value">₦0.00</p>
+            <p class="preview-sub" id="boq-preview-sub">1 line item · 10% contingency included</p>
+          </div>
+
+          <ul class="locked-list" aria-label="Locked until payment is verified">
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Line-by-line amounts &amp; unit rates</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Subtotal, contingency &amp; total breakdown</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Printable report, CSV &amp; verified receipt</span></li>
+          </ul>
+
+          <div class="payment-panel" id="boq-payment-panel">
+            <div class="payment-panel-head">
+              <div>
+                <p class="mini-label">Unlock this report</p>
+                <p class="payment-amount" id="boq-pay-amount">1 CKB <span>· Fibt</span></p>
+              </div>
+              <span class="status-badge" id="boq-pay-badge" hidden>Locked</span>
+            </div>
+
+            <p class="node-health is-checking js-node-health" data-tool="boq">Checking Fiber nodes…</p>
+
+            <div class="pay-status" id="boq-pay-status" hidden>
+              <p class="pay-message" id="boq-pay-message"></p>
+              <dl class="pay-facts">
+                <div><dt>Payer payment</dt><dd id="boq-pay-payment-status">—</dd></div>
+                <div><dt>Merchant invoice</dt><dd id="boq-pay-invoice-status">—</dd></div>
+                <div class="pay-fact-wide"><dt>Payment hash</dt><dd class="mono" id="boq-pay-hash">—</dd></div>
+                <div class="pay-fact-wide"><dt>Invoice expiry</dt><dd id="boq-pay-expiry">—</dd></div>
+              </dl>
+              <p class="pay-warning" id="boq-pay-warning" hidden></p>
+              <p class="pay-health" id="boq-pay-health" hidden></p>
+            </div>
+
+            <p class="pay-error" id="boq-pay-error" role="alert" hidden></p>
+
+            <div class="pay-actions">
+              <button class="btn btn-accent btn-block" id="boq-primary-btn" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                <span id="boq-primary-label">Unlock full report — 1 CKB</span>
+              </button>
+              <button class="btn btn-quiet btn-block" id="boq-secondary-btn" type="button" hidden>Check status now</button>
+            </div>
+
+            <p class="payment-fineprint">Unlocks only when the payer node reports <strong>Success</strong> and the merchant invoice reports <strong>Paid</strong>. A retry never pays a second invoice for an unlocked report.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="report-shell" id="boq-report-shell" hidden aria-label="Unlocked BOQ report">
+        <p class="stale-banner no-print" id="boq-stale-banner" hidden></p>
+        <div class="report-actions no-print">
+          <button class="btn btn-primary" id="boq-print-btn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7" rx="1"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg>
+            Print / Save PDF
+          </button>
+          <button class="btn btn-secondary" id="boq-csv-btn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+            Export CSV
+          </button>
+          <span class="actions-note">Unlocked reports re-download free from local history.</span>
+        </div>
+        <div class="receipt-card no-print" id="boq-receipt"></div>
+        <article class="report-card" id="boq-report" aria-label="Bill of quantities report"></article>
+      </section>
+
+      <div class="sticky-bar" id="boq-sticky-bar">
+        <div class="sticky-copy">
+          <span class="sticky-label">BOQ headline</span>
+          <strong id="boq-sticky-value">—</strong>
+        </div>
+        <button class="btn btn-accent" id="boq-sticky-btn" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <span id="boq-sticky-label">Unlock — 1 CKB</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="card history-section" aria-labelledby="history-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">On this device</p>
+          <h2 id="history-title">Unlocked report history</h2>
+        </div>
+        <span class="history-count" id="history-count">0 reports</span>
+      </div>
+      <p class="section-note">Receipts are kept in this browser’s local storage. Re-opening an unlocked report is free: the server checks its persisted payment record before returning the full report.</p>
+      <div class="history-list" id="history-list"></div>
+      <p class="empty-state" id="history-empty">No unlocked reports yet. Your first verified receipt will appear here.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div>
+      <strong>SiteCalc Pay</strong>
+      <p>Quantity estimates for planning and procurement — not structural design. Unit rates are editable planning assumptions, not live quotations.</p>
+    </div>
+    <p class="footer-meta">Reports unlock only after Fiber payment verification. No mock payments, no fake receipts.</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
