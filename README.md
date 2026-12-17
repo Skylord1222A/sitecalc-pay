@@ -7,6 +7,13 @@ SiteCalc Pay is a zero-dependency Node.js server with a single mobile-first page
 
 The preview is free and shows only a headline (wet volume or estimated total). The itemised schedule, order quantities, costs, printable/PDF report and CSV export stay **locked** until a Fiber payment of **1 CKB** is verified by both the merchant and the payer Fiber nodes. Receipts and a local report history let buyers reopen unlocked reports for free.
 
+## Hosted demo
+
+A hosted instance is available at **https://sitecalc-pay.onrender.com**.
+
+- **Works there:** both calculators and the free headline preview.
+- **Not available there:** Fiber payment and unlock. The hosted instance has no Fiber nodes attached, so `/api/health` reports offline and unlock stays unavailable. The paid report, receipt, PDF and CSV flow requires running locally with your merchant and payer Fiber nodes as described below.
+
 ## Who it is for
 
 - Builders, site supervisors and small contractors pricing a slab pour or a short bill of quantities.
@@ -81,7 +88,44 @@ Everything is keyed by report ID and serialized with a per-report async lock, so
 
 The browser UI has no mock or demo payment mode. It always calls the real server, which always talks to the configured Fiber RPC endpoints. If the nodes are down, the UI shows an offline state and unlock stays unavailable.
 
-The automated integration tests are the only place Fiber is mocked: `test-support/fiber-mock.js` is an in-process HTTP JSON-RPC **test double** with no network, no keys and no real CKB. Test files that use it are named `*.mock-rpc.test.js` and say so at the top. **No live Fiber payment was executed while building this project; you must run it against your own merchant and payer Fiber nodes to move real (or testnet) CKB.**
+The automated integration tests are the only place Fiber is mocked: `test-support/fiber-mock.js` is an in-process HTTP JSON-RPC **test double** with no network, no keys and no real CKB. Test files that use it are named `*.mock-rpc.test.js` and say so at the top. The automated suite never moves real CKB; the only live payments are the two local Fiber unlocks recorded under [Live local unlock proof](#live-local-unlock-proof). You must run it against your own merchant and payer Fiber nodes to move real (or testnet) CKB.
+
+## Live local unlock proof
+
+On 2026-12-17 the full paid flow was run locally against two live Fiber nodes (merchant RPC `127.0.0.1:8227`, payer RPC `127.0.0.1:8237`, node version `0.10.1`, currency `Fibt`). Exactly two payments were made — 2 CKB total, fee `0` — and each report unlocked only when the payer reported `Success` and the merchant invoice reported `Paid`.
+
+| Tool | Report ID | Report SHA-256 | Payment hash | Amount | Paid at (UTC) |
+| --- | --- | --- | --- | --- | --- |
+| Slab | `SC-20261217-53B10EEB` | `20dde94a3b92913eeb2f76f6c1ba4db68884bdc73381ad544f49dcf3ab81438b` | `0xcc39658dad8841f6f660237396195821028423ace8c44ad8f8ab4572a1ef7f2b` | 1 CKB (`100000000` shannons) | 2026-12-17T05:01:31.658Z |
+| BOQ | `SC-20261217-BAC7E917` | `0cb33eb12ced05b327dd9a5bb6d5e2eaea77e572e8f94cb4dd4640c9a7e22545` | `0x5f8890d56e1d7992c11977341eea1986bbd42ae283ca59f4ef66efe7e213eb2c` | 1 CKB (`100000000` shannons) | 2026-12-17T05:01:49.605Z |
+
+Supporting evidence from the same run:
+
+- Direct Fiber checks: payer `get_payment` status `Success` with fee `0x0`; merchant `get_invoice` status `Paid`, amount `0x5f5e100` (1 CKB), description `SiteCalc Pay report <REPORT_ID>`, and an invoice payment hash equal to the payment hash in the table.
+- Balances moved by exactly 200,000,000 shannons: payer `0x94443ce00 → 0x93e4ded00 → 0x938580c00`, merchant `0xbebc200 → 0x11e1a300 → 0x17d78400`. Channel state `ChannelReady`, no pending TLCs after settlement.
+- Both reports returned `402` while unpaid, then the itemised report and receipt after payment. The slab total was `₦386,004` and the BOQ total was `₦159,500` (reference examples below).
+- These are local Fiber `Fibt` nodes, not mainnet funds. Payment preimages are never printed, returned or persisted.
+
+## Hard-test summary
+
+A hard-test pass covered the local server (`http://127.0.0.1:3000`) with both live Fiber nodes:
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Health endpoint | PASS | `GET /api/health` → `200`, both nodes reachable (`0.10.1`), `ok: true`, payment `1 CKB Fibt`; `/api/config` → `200` |
+| Invalid inputs rejected | PASS | 13 invalid live preview/report payloads → `400 INVALID_INPUT`; malformed JSON → `400 INVALID_JSON`; `text/plain` → `415 UNSUPPORTED_MEDIA_TYPE`; unknown/malformed report IDs → `404 NOT_FOUND`; no balances moved |
+| Unpaid stays locked | PASS | fresh reports `201` locked; `/full` → `402`; `/status` → `402` with `paymentHash: null` |
+| Slab unlock (`Success` + `Paid`) | PASS | one `POST /unlock` → `200` in ~560 ms; see proof table |
+| BOQ unlock (`Success` + `Paid`) | PASS | one `POST /unlock` → `200` in ~549 ms; see proof table |
+| Duplicate unlock and reopen are free | PASS | repeated `/unlock` → `200` with identical payload in 2–21 ms, no new RPC, balances unchanged; `/full` and browser history reopen make no unlock request |
+| Restart persistence | PASS | app restarted while Fiber nodes stayed up; `/full` payloads byte-identical after restart; duplicate unlock still free; receipts/history intact (10/10 restart checks) |
+| PDF print view | PASS | slab report → 2 pages (251,729 bytes), BOQ report → 1 page (189,324 bytes); decoded PDF text contains all line items, costs, assumptions, disclaimers, report/payment hashes and the footer at the end of the last page |
+| CSV export | PASS | slab `sitecalc-slab-SC-20261217-53B10EEB.csv` (3,550 bytes) and BOQ `sitecalc-boq-SC-20261217-BAC7E917.csv` (1,530 bytes): UTF-8 BOM, CRLF, correct content |
+| Mobile viewport | PASS | 390×844: no horizontal overflow on the top, slab report and BOQ report views; action buttons ≥46 px tall |
+| Browser UI | PASS | 19/19 headless Chrome checks: history, reopen, receipt, report content, print media, PDF, CSV, reload restore, mobile, zero console errors, zero unlock requests on reopen |
+| Payments made | PASS | exactly 2 live payments, 2 CKB total, fee 0 |
+
+One real bug was found and fixed during this pass: the print/PDF footer used `position: fixed; bottom: -13mm`, which Chrome painted over page-2 content. It now stays in normal flow (commit `9227366`), with a CSS regression test, and the PDFs were rasterised to confirm the clean output. A few initial failures were assertion mistakes in the throwaway test harness (not app behaviour) and were corrected in the harness. Test scripts and temporary artifacts live outside the repository.
 
 ## Calculation methods
 
@@ -201,7 +245,9 @@ The suite has no dependencies and runs in a few seconds:
 - `test/payment-flow.mock-rpc.test.js` — end-to-end server payment state machine against the mock Fiber RPC test double.
 - `test/http-edge.mock-rpc.test.js` — health/offline behavior, static headers/CSP, request validation and error codes against the same mock.
 
-**Mocking disclosure:** the two `*.mock-rpc.test.js` files explicitly mock the Fiber JSON-RPC nodes with the in-memory test double in `test-support/fiber-mock.js`. No real Fiber node, wallet key or CKB is involved in the tests. What is covered: invoice amount (`0x5f5e100` = 1 CKB), `Fibt` currency, report ID in the invoice description, fresh preimage/hash matching, unlock only when payer `Success` and invoice `Paid`, pending/failed/expired/cancelled/inconsistent statuses, cancel-before-replace retries, offline degradation, concurrent/sequential idempotency, free reopen after restart, and BOQ unlock. What is **not** covered: live Fiber node compatibility, real payment settlement, and browser UI automation.
+**Current status:** `npm test` runs **35 tests, 35 pass, 0 fail** (exit code 0).
+
+**Mocking disclosure:** all tests that touch Fiber use mocked JSON-RPC — the two `*.mock-rpc.test.js` files replace the Fiber nodes with the in-memory test double in `test-support/fiber-mock.js`, and the pure-calculation tests in `test/calc.test.js` make no network or RPC calls at all. No real Fiber node, wallet key or CKB is involved in `npm test`. What is covered: invoice amount (`0x5f5e100` = 1 CKB), `Fibt` currency, report ID in the invoice description, fresh preimage/hash matching, unlock only when payer `Success` and invoice `Paid`, pending/failed/expired/cancelled/inconsistent statuses, cancel-before-replace retries, offline degradation, concurrent/sequential idempotency, free reopen after restart, and BOQ unlock. What is **not** covered by the automated suite: live Fiber node compatibility, real payment settlement, and browser UI automation — those were exercised separately by the live local hard-test (see [Live local unlock proof](#live-local-unlock-proof) and [Hard-test summary](#hard-test-summary)) and are not part of `npm test`.
 
 ## Project layout
 
@@ -226,6 +272,11 @@ test-support/fiber-mock.js  in-memory Fiber JSON-RPC test double (tests only)
 - Browser state lives in `localStorage`: saved unit rates (`sitecalc.rates.v1`), drafts (`sitecalc.slabDraft.v1`, `sitecalc.boqDraft.v1`, `sitecalc.accessoriesDraft.v1`), per-report accessory ticks (`sitecalc.accessoriesByReport.v1`), history (`sitecalc.history.v1`), and active report pointers/tab (`sitecalc.active.v1`, `sitecalc.activeTab.v1`).
 - There are no accounts, cookies, analytics or third-party requests.
 
+## Validation and status
+
+- Early validation: **5 QS/engineers stated willingness to pay** — stated willingness-to-pay only, not a paid commitment or usage evidence.
+- **No users and no revenue yet.** The hosted demo is a free preview; the only completed payments are the two local test unlocks recorded above.
+
 ## Honest limits
 
 - **Not a structural design.** Outputs are quantity and cost estimates only. Slab thickness, concrete grade, reinforcement, ground conditions, curing and supervision must be specified or approved by a qualified engineer. The printed report says so.
@@ -236,5 +287,5 @@ test-support/fiber-mock.js  in-memory Fiber JSON-RPC test double (tests only)
 - **The paywall gates server-issued reports, not arithmetic.** The estimator formulas and `/calc.js` are intentionally public so the preview works in the browser; anyone can recompute quantities themselves. What is paid for is the stored, hashed, itemised report, receipt and printable/CSV output. There is no login or DRM.
 - **Single-process storage.** `state.json` is a local JSON file with an in-process per-report lock; it is not suitable for multiple app instances sharing one data directory, and there are no backups or retention controls beyond the files you keep.
 - **Local history is per-browser.** Clearing `localStorage` loses the history list, though unlocked reports remain on the server and can be reopened by report ID via the API/UI history only while that history entry exists.
-- **Fiber RPC compatibility is not guaranteed across versions.** The client parses common Fiber JSON-RPC response shapes (including `invoice_address`, `invoice.data.payment_hash`, and enum-style statuses) and ignores “not found” lookup errors, but the payment methods (`new_invoice`, `send_payment`, polling and `cancel_invoice`) have only been exercised against the mock in tests; a manual smoke run only called `node_info` on the default local RPC ports. Confirm against your node versions before using real funds.
-- **No real payment was run in tests.** Settlement, fee amounts shown from the mock, and mainnet/testnet behavior are unverified here; the mock's `fee` value is fixed test data.
+- **Fiber RPC compatibility is not guaranteed across versions.** The client parses common Fiber JSON-RPC response shapes (including `invoice_address`, `invoice.data.payment_hash`, and enum-style statuses) and ignores “not found” lookup errors. It has been exercised end to end against local Fiber `0.10.1` nodes for `node_info`, `new_invoice`, `send_payment`, `get_payment` and `get_invoice` (see [Live local unlock proof](#live-local-unlock-proof)); `cancel_invoice` and the terminal/inconsistent retry paths have only been exercised against the mock. Confirm against your node versions before using real funds.
+- **Tests do not move real CKB.** `npm test` uses mocked Fiber RPC, and the mock's `fee` value is fixed test data. The two payments recorded in [Live local unlock proof](#live-local-unlock-proof) are the only live payments, made on local Fiber nodes; mainnet behavior is unverified.
