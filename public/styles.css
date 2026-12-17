@@ -2702,17 +2702,14 @@ main {
   }
 
   .report-footer {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: -13mm;
-    margin: 0;
-    padding-top: 3pt;
+    margin: 11pt 0 0;
+    padding-top: 5pt;
     border-top: 0.75pt solid #777;
     font-size: 6.8pt;
     line-height: 1.35;
     color: #333;
     gap: 2mm 5mm;
+    break-inside: avoid;
   }
 
   .report-footer strong {

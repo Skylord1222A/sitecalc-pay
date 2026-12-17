@@ -242,6 +242,10 @@ test("static app shell is served with a strict CSP and print stylesheet", async 
   assert.ok(css.text.includes("@media print"));
   assert.ok(css.text.includes("@page"));
   assert.ok(css.text.includes(".report-footer"));
+  const printBlock = css.text.slice(css.text.indexOf("@media print"));
+  const printFooterRule = /\.report-footer\s*\{([^}]*)\}/.exec(printBlock);
+  assert.ok(printFooterRule, "print stylesheet should style .report-footer");
+  assert.ok(!/position:\s*fixed/.test(printFooterRule[1]), "print footer must stay in normal flow so it does not overprint content or create a footer-only page");
 
   const assets = [
     ["/index.html", /^text\/html/],
